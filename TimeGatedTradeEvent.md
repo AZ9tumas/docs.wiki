@@ -90,7 +90,7 @@ TimeGatedTradeConfig.HighlightItem = "DUO Egg"
 TimeGatedTradeConfig.HighlightColor = Color3.new(1, 0.92, 0.04)
 
 -- ===== REWARD TIERS =====
--- Same format as DirectTrade: { Cost, Reward1, Reward2, Reward3 }
+-- Same format as DirectTrade (see DirectTradeScalingEvent): { Cost, Reward1, Reward2, Reward3 }
 -- Type: "Beaks", "Tool", "Egg", or CurrencyName (e.g. "Hearts")
 -- Real events should have 20+ tiers.
 TimeGatedTradeConfig.RewardTiers = {
