@@ -142,7 +142,7 @@ The Aquatic Event uses the DistributerService to scatter starfish across the und
   - Picks random starfish variants from `ReplicatedStorage.Game.EventVFX.Starfish`.
   - Clones each variant and positions it at a random spot inside the `StarfishRegion` bounding box.
   - Parents each clone into `Workspace.AquaticEvent.Starfish`.
-4. Players walk into starfish → client-side touch detection fires the `ActivityHubCollect` remote → the **ActivityHubService** awards currency.
+4. Players walk into starfish → client-side touch detection fires the `ActivityHubCollect` remote → the **[ActivityHubService](ActivityHubEvent)** awards currency.
 5. When the event ends (or a new run starts), `DistributerService:Clear(id)` removes all starfish.
 
 
