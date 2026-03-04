@@ -1,13 +1,13 @@
 # AFK World — System Guide
 
 
-The **AFK World** is a separate Roblox place that players can teleport to from the main game. It serves as a **passive income feature** — while a player is present in the AFK World, they earn **Gems on a timed interval**. Access is provided through a **Goblin NPC** located in the main game at `workspace.AFKWorld`. The system follows the same **Config → Service → NPC Script** modular architecture used by DirectTrade and other event NPCs.
+The **AFK World** is a separate Roblox place that players can teleport to from the main game. It serves as a **passive income feature** — while a player is present in the AFK World, they earn **Gems on a timed interval**. Access is provided through a **Goblin NPC** located in the main game at `workspace.AFKWorld`. The system follows the same **Config → Service → NPC Script** modular architecture used by [DirectTrade](DirectTradeScalingEvent) and other event NPCs.
 
 
 ## 1. Architecture Overview
 
 
-The AFK World system is split into three layers, following the same pattern as DirectTrade:
+The AFK World system is split into three layers, following the same pattern as [DirectTrade](DirectTradeScalingEvent):
 
 
 ```
@@ -261,7 +261,7 @@ end)
 | `3` — Dismiss | `DismissQuips` | Shows random dismiss quip from config array |
 
 
-> **⚠️ Important:** The teleport is now handled **server-side** via `AFKWorldService`. The client fires a remote event instead of calling `TeleportService` directly. This is more secure and follows the same pattern as DirectTrade.
+> **⚠️ Important:** The teleport is now handled **server-side** via `AFKWorldService`. The client fires a remote event instead of calling `TeleportService` directly. This is more secure and follows the same pattern as [DirectTrade](DirectTradeScalingEvent).
 
 
 ## 7. NPC Look-At System
@@ -415,7 +415,7 @@ To change AFK World settings, edit **only** `AFKWorldConfig.luau`:
 | Aspect | Detail |
 | --- | --- |
 | Feature | AFK World — passive Gem income place |
-| Architecture | Config → Service → NPC Script (same as DirectTrade) |
+| Architecture | Config → Service → NPC Script (same as [DirectTrade](DirectTradeScalingEvent)) |
 | Config File | `ReplicatedStorage/AFKWorldConfig.luau` |
 | Service | `ServerStorage/Services/AFKWorldService.luau` (Knit) |
 | NPC Script | `Workspace/AFKWorld/Goblin/dialogScript.server.luau` |
