@@ -225,10 +225,10 @@ PlayerGui.MainUI.Frames
 ### 3.6 Reward Template (Reward ScreenGui)
 
 
-A "Reward" ScreenGui must be a child of the Trade NPC's `dialogScript`. This is the same structure used by all other event systems (DirectTrade, TimeGated, DualProgress, GameUpdate).
+A "Reward" ScreenGui must be a child of the Trade NPC's `dialogScript`. This is the same structure used by all other event systems ([DirectTrade](DirectTradeScalingEvent), [TimeGated](TimeGatedTradeEvent), [DualProgress](DualProgressEvent), [EventUpdate](EventUpdate)).
 
 
-See [DirectTradeScalingEvent.html](DirectTradeScalingEvent.html) for the full Reward template structure breakdown.
+See [DirectTradeScalingEvent](DirectTradeScalingEvent) for the full Reward template structure breakdown.
 
 
 ### 3.7 Collectibles Folder
@@ -278,7 +278,7 @@ profile.Data[ProfileKey] = {
 ### 4.1 TradeMenuHandler (ReplicatedStorage/Modules/TradeMenuHandler.luau)
 
 
-Handles the trade menu UI for Track 1. Same module used by TimeGatedTrade and DualProgressEvent. See [TimeGatedTradeEvent.html](TimeGatedTradeEvent.html) for details.
+Handles the trade menu UI for Track 1. Same module used by [TimeGatedTrade](TimeGatedTradeEvent) and [DualProgressEvent](DualProgressEvent). See [TimeGatedTradeEvent](TimeGatedTradeEvent) for details.
 
 
 ### 4.2 ShopUIHandler (ReplicatedStorage/Modules/ShopUIHandler.luau)
@@ -319,7 +319,7 @@ ShopUIHandler.init({
 ### 4.3 RewardUIHandler (ReplicatedStorage/Modules/RewardUIHandler.luau)
 
 
-Handles the pick-1-of-3 reward UI for Track 1. Same module used by all other event systems. See [DirectTradeScalingEvent.html](DirectTradeScalingEvent.html) for details.
+Handles the pick-1-of-3 reward UI for Track 1. Same module used by all other event systems. See [DirectTradeScalingEvent](DirectTradeScalingEvent) for details.
 
 
 ## 5. XP Formula
