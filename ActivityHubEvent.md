@@ -10,7 +10,7 @@ The Activity Hub Event is a **multi-track event** with three progression systems
 | **Track 2** | XP NPC | Trade pigeons → earn XP → tier up → direct reward + currency bonus |
 | **Track 3** | Collectibles | Collect items scattered on map → earn currency |
 | **Shop** | Currency Shop | Spend currency → buy items directly |
-| **Portal** | Entry/Exit Teleport | Teleport players into event island with visual effects; auto-kick on duration expiry |
+| **Portal** | Entry/Exit Teleport | Teleport players into event island with visual effects; portal cycles on/off automatically |
 | **Quests** | Collection + Fetch | One-time quest chains: collect N pigeons, or find→deliver an item for rewards |
 
 
@@ -74,6 +74,7 @@ ActivityHubConfig.ShopItems = { ["Size Spray"] = { Cost = 10, Type = "Tool" }, .
 -- Portal
 ActivityHubConfig.PortalEnabled = true
 ActivityHubConfig.PortalDuration = 1200              -- seconds portal stays open
+ActivityHubConfig.PortalCooldown = 600               -- seconds portal stays inactive before reactivating
 ActivityHubConfig.PortalEntryPath = "Portal.Portal"
 ActivityHubConfig.PortalExitPath = "PortalLeave.PortalMain"
 ActivityHubConfig.PortalSpawnName = "SpawnLocation"
@@ -424,7 +425,7 @@ Each item in `ShopItems` maps an item name to a table with `Cost` and `Type` fie
 ## 8. Portal System
 
 
-The portal teleports players into an event island when the global event fires. It opens for `PortalDuration` seconds, then auto-kicks everyone out. Entry/exit use ProximityPrompts with fade→teleport→effect flow.
+The portal teleports players into an event island. It **cycles automatically**: the portal opens for `PortalDuration` seconds, then closes and kicks everyone out, stays inactive for `PortalCooldown` seconds, then reactivates — repeating indefinitely. Entry/exit use ProximityPrompts with fade→teleport→effect flow.
 
 
 ### 8.1 Portal Workspace Structure
@@ -508,6 +509,7 @@ game.Lighting.FogColor = Color3.fromRGB(200, 170, 250)
 | --- | --- | --- |
 | `PortalEnabled` | true | Whether portal system is active |
 | `PortalDuration` | 1200 | Seconds portal stays open (20 min) |
+| `PortalCooldown` | 600 | Seconds portal stays inactive before reactivating (10 min) |
 | `PortalEntryPath` | "Portal.Portal" | Dot-path from MainFolderName to entry Part |
 | `PortalExitPath` | "PortalLeave.PortalMain" | Dot-path from MainFolderName to exit Part |
 | `PortalSpawnName` | "SpawnLocation" | Name of SpawnLocation inside MainFolderName |
@@ -520,10 +522,21 @@ game.Lighting.FogColor = Color3.fromRGB(200, 170, 250)
 ### 8.4 Portal Behavior (Flow)
 
 
-1. **Event starts:** Appear particles emit, sound plays, portal beams/particles enable, entry ProximityPrompt enables
-2. **Player enters:** Cooldown check → clone FadeEffect to character → wait `PortalFadeDuration` (1.1s) → set `PortalAttribute` on character → teleport to SpawnLocation CFrame → clone EnterEffect
-3. **Player exits:** Clone FadeEffect → wait → clear attribute → teleport to player's plot SpawnLocation (fallback: `workspace.SellPart`) → clone LeaveEffect
-4. **Duration expires:** All players auto-kicked out (same exit flow applied to each), portal visual effects disabled, entry prompt disabled, Appear effects play again
+The portal runs in a **continuous cycle** managed by a `task.spawn` loop in `KnitStart`:
+
+1. **Portal activates:** Appear particles emit, sound plays, portal beams/particles enable, entry ProximityPrompt enables. `PortalEventOn = true`.
+2. **Player enters (while active):** Cooldown check → clone FadeEffect to character → wait `PortalFadeDuration` (1.1s) → set `PortalAttribute` on character → teleport to SpawnLocation CFrame → clone EnterEffect
+3. **Player exits voluntarily:** Clone FadeEffect → wait → clear attribute → teleport to player's plot SpawnLocation (fallback: `workspace.SellPart`) → clone LeaveEffect
+4. **Duration expires (`PortalDuration` seconds):** Portal deactivates — all players auto-kicked out (same exit flow applied to each), portal visual effects disabled, entry prompt disabled, Appear effects play again. `PortalEventOn = false`.
+5. **Cooldown period (`PortalCooldown` seconds):** Portal is inactive. Entry prompt is disabled; players cannot enter. The exit prompt remains connected so any remaining players can leave.
+6. **Cooldown ends:** Loop returns to step 1 — portal reactivates.
+
+```
+┌─────────────┐     PortalDuration      ┌──────────────┐     PortalCooldown     ┌─────────────┐
+│   ACTIVE    │ ──────────────────────► │   INACTIVE   │ ──────────────────────► │   ACTIVE    │ ...
+│ prompt ON   │  (kick all at expiry)   │  prompt OFF  │  (wait, then reopen)   │ prompt ON   │
+└─────────────┘                         └──────────────┘                         └─────────────┘
+```
 
 
 > **⚠️ Important:** **Effect scripts are cloned to `player.Character`** and auto-destroyed after 10 seconds via `Debris`. They run immediately upon being parented. Portal connections are stored and disconnected if the service restarts. `PlayersInIsland` and `PortalCD` per-player state is cleaned up on `PlayerRemoving`.
@@ -739,7 +752,7 @@ In Workspace, create a **Folder** named `"AquaticEvent"`. Everything goes inside
   - `FadeEffect` — creates blue screen overlay, tweens Transparency 1→0 over 1s, adjusts camera FOV to 90
   - `EnterEffect` — sets `Workspace.Gravity = 10`, `Lighting.FogEnd = 750`, `Lighting.FogColor = Color3.fromRGB(132, 185, 250)`
   - `LeaveEffect` — restores `Workspace.Gravity = 196.2`, `Lighting.FogEnd = 1000000`, `Lighting.FogColor = Color3.fromRGB(200, 170, 250)`
-6. Set `PortalEnabled = true`, `PortalDuration = 1200` in config
+6. Set `PortalEnabled = true`, `PortalDuration = 1200`, `PortalCooldown = 600` in config
 
 
 ### Step 7: Map
