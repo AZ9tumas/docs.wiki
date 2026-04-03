@@ -278,9 +278,14 @@ RestockItem "Speed Coil"
 
 ---
 
-## Scheduled Messages (Discord Webhook)
+## Scheduled Messages (Discord Webhook & Open Cloud API)
 
-Certain users can **schedule banner messages** that appear in-game by triggering a Discord webhook externally. This provides a way to push announcements into the game without being online in Roblox.
+Authorized users can **broadcast messages to Discord** when commands run and **push banner messages into the game** from outside Roblox. These are two separate systems:
+
+- **Discord webhook** — one-way, **Game → Discord only**. Posts notifications to a Discord channel when an admin runs a command. Cannot send data back to Roblox.
+- **Roblox Open Cloud Messaging Service API** — one-way, **External → Game only**. Publishes to a MessagingService topic so all game servers display a banner. This is the mechanism for scheduled/remote messages.
+
+> **Important:** Discord webhooks **cannot** send messages into Roblox. To push a message into the game from outside, you must use the Roblox Open Cloud API (not the Discord webhook).
 
 ### How It Works
 
