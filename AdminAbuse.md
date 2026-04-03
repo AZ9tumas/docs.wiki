@@ -479,6 +479,210 @@ Commands that post to Discord use this payload structure:
 
 ---
 
+### Usage Examples (End-to-End Walkthroughs)
+
+Once both the outgoing Discord webhook and the incoming Open Cloud API key are set up, here is how you use them in practice.
+
+---
+
+#### Example 1 — Spawning an egg in-game (triggers Discord notification automatically)
+
+You're in the game and want to spawn a Diamond egg for all servers.
+
+1. Press <kbd>F2</kbd> to open the Cmdr console.
+2. Type:
+   ```
+   SpawnEgg Diamond
+   ```
+3. Press <kbd>Enter</kbd>.
+
+**What players see:**
+- Every server spawns a Diamond egg on the conveyor belt.
+- A notification remote fires, showing *"Diamond Egg Was spawned by an admin!"* in-game.
+
+**What Discord sees (automatic — no extra steps):**
+- The `#events` channel (or whichever channel the webhook targets) receives:
+  > **Event Notifier:** @Diamond Block Diamond Block Has Been Spawned
+
+You don't need to do anything extra for the Discord side — the server handler in `EggSpawnServer.luau` posts the webhook for you.
+
+---
+
+#### Example 2 — Sending a custom banner message from inside the game
+
+You want to tell all players across every server that a giveaway is starting.
+
+1. Press <kbd>F2</kbd> to open the Cmdr console.
+2. Type:
+   ```
+   GlobalNotification "Giveaway starting in the Discord server! Join now for free eggs!"
+   ```
+3. Press <kbd>Enter</kbd>.
+
+**What players see:**
+- The `NewAdminAbuseNotificationUI` banner slides down from the top of the screen, shows the message for ~5 seconds (auto-scaled to message length), then slides back up.
+- This happens on **every active server** simultaneously.
+
+---
+
+#### Example 3 — Pushing a banner message into the game from your desktop (not logged into Roblox)
+
+It's Saturday afternoon and the Admin Abuse event starts at 8:30 PM UTC. You want to send a reminder at 8:00 PM without opening Roblox.
+
+**Option A — cURL from terminal:**
+
+```bash
+curl -X POST \
+  "https://apis.roblox.com/messaging-service/v1/universes/123456789/topics/GlobalMessage" \
+  -H "x-api-key: abc123-your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Admin Abuse starts in 30 minutes! Get ready!"}'
+```
+
+If you get `200 OK`, the message was delivered to all servers.
+
+**Option B — PowerShell (Windows):**
+
+```powershell
+$headers = @{
+    "x-api-key"    = "abc123-your-api-key"
+    "Content-Type" = "application/json"
+}
+$body = @{ message = "Admin Abuse starts in 30 minutes! Get ready!" } | ConvertTo-Json
+
+Invoke-RestMethod `
+    -Uri "https://apis.roblox.com/messaging-service/v1/universes/123456789/topics/GlobalMessage" `
+    -Method Post `
+    -Headers $headers `
+    -Body $body
+```
+
+**What players see:**
+- The exact same banner animation as if an admin had typed `GlobalNotification` in Cmdr — the client can't tell the difference.
+
+---
+
+#### Example 4 — Scheduling a series of countdown messages automatically
+
+You want three automated messages before Saturday's Admin Abuse event: 30 min, 10 min, and 1 min before start.
+
+**Linux/macOS cron (crontab -e):**
+
+```cron
+# 30 minutes before (8:00 PM UTC every Saturday)
+0 20 * * 6 curl -s -X POST "https://apis.roblox.com/messaging-service/v1/universes/123456789/topics/GlobalMessage" -H "x-api-key: abc123-your-api-key" -H "Content-Type: application/json" -d '{"message": "Admin Abuse starts in 30 minutes!"}'
+
+# 10 minutes before (8:20 PM UTC every Saturday)
+20 20 * * 6 curl -s -X POST "https://apis.roblox.com/messaging-service/v1/universes/123456789/topics/GlobalMessage" -H "x-api-key: abc123-your-api-key" -H "Content-Type: application/json" -d '{"message": "Admin Abuse starts in 10 minutes!"}'
+
+# 1 minute before (8:29 PM UTC every Saturday)
+29 20 * * 6 curl -s -X POST "https://apis.roblox.com/messaging-service/v1/universes/123456789/topics/GlobalMessage" -H "x-api-key: abc123-your-api-key" -H "Content-Type: application/json" -d '{"message": "Admin Abuse starts in 1 minute! Get to your plots!"}'
+```
+
+**Windows Task Scheduler:**
+
+1. Open **Task Scheduler** → **Create Basic Task**.
+2. Set the trigger to **Weekly**, every **Saturday** at **8:00 PM** (adjust to your timezone).
+3. Set the action to **Start a Program**: `powershell.exe`
+4. Add arguments:
+   ```
+   -Command "Invoke-RestMethod -Uri 'https://apis.roblox.com/messaging-service/v1/universes/123456789/topics/GlobalMessage' -Method Post -Headers @{'x-api-key'='abc123-your-api-key';'Content-Type'='application/json'} -Body '{\"message\":\"Admin Abuse starts in 30 minutes!\"}'"
+   ```
+5. Repeat for each countdown interval.
+
+---
+
+#### Example 5 — Discord bot slash command for on-demand messages
+
+If you have a Discord bot running (e.g. with discord.js or discord.py), you can add a slash command so any authorized moderator can push messages from Discord to the game.
+
+**discord.py example:**
+
+```python
+import discord
+from discord import app_commands
+import requests
+
+UNIVERSE_ID = "123456789"
+API_KEY = "abc123-your-api-key"
+ALLOWED_ROLE_ID = 987654321  # Discord role that can use this command
+
+bot = discord.Client(intents=discord.Intents.default())
+tree = app_commands.CommandTree(bot)
+
+@tree.command(name="announce", description="Send a banner message to all game servers")
+@app_commands.describe(message="The message to display in-game")
+async def announce(interaction: discord.Interaction, message: str):
+    # Check permissions
+    if not any(role.id == ALLOWED_ROLE_ID for role in interaction.user.roles):
+        await interaction.response.send_message("You don't have permission.", ephemeral=True)
+        return
+
+    # Send to Roblox
+    url = f"https://apis.roblox.com/messaging-service/v1/universes/{UNIVERSE_ID}/topics/GlobalMessage"
+    headers = {"x-api-key": API_KEY, "Content-Type": "application/json"}
+    resp = requests.post(url, json={"message": message}, headers=headers)
+
+    if resp.status_code == 200:
+        await interaction.response.send_message(f"Sent to all servers: **{message}**")
+    else:
+        await interaction.response.send_message(f"Failed ({resp.status_code}): {resp.text}", ephemeral=True)
+```
+
+**How a moderator uses it in Discord:**
+
+```
+/announce message: Admin Abuse starts in 5 minutes!
+```
+
+The bot replies: *"Sent to all servers: **Admin Abuse starts in 5 minutes!**"* — and the banner appears in-game instantly.
+
+---
+
+#### Example 6 — GitHub Actions scheduled workflow (fully hands-free)
+
+If you want zero manual intervention, use a GitHub Actions workflow that runs on a cron schedule:
+
+```yaml
+# .github/workflows/admin-abuse-reminders.yml
+name: Admin Abuse Reminders
+
+on:
+  schedule:
+    # Every Saturday at 8:00 PM UTC (30 min before event)
+    - cron: "0 20 * * 6"
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send 30-min reminder
+        run: |
+          curl -s -X POST \
+            "https://apis.roblox.com/messaging-service/v1/universes/${{ secrets.UNIVERSE_ID }}/topics/GlobalMessage" \
+            -H "x-api-key: ${{ secrets.ROBLOX_API_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{"message": "Admin Abuse starts in 30 minutes! Get ready!"}'
+```
+
+Store `UNIVERSE_ID` and `ROBLOX_API_KEY` in your repository's **Settings → Secrets and variables → Actions**.
+
+---
+
+### Troubleshooting
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Discord webhook returns `403` | Roblox blocks `discord.com` directly | Use a webhook proxy (see [Use a Webhook Proxy](#2-use-a-webhook-proxy-required)) |
+| Open Cloud API returns `401` | Invalid or expired API key | Regenerate the key at [Creator Hub → Credentials](https://create.roblox.com/credentials) |
+| Open Cloud API returns `403` | API key missing `universe-messaging-service:publish` permission, or IP not whitelisted | Edit API key permissions and security settings |
+| Open Cloud API returns `404` | Wrong Universe ID or topic name typo | Double-check the Universe ID and ensure the topic is exactly `GlobalMessage` (case-sensitive) |
+| Message sent successfully but nothing appears in-game | No active servers running, or `NewEggSpawner` hasn't initialized yet | Ensure at least one server is live; the subscriber in `NewEggSpawner` must have called `SubscribeAsync` before the message arrives |
+| Banner shows but is cut off or too fast | Message is very short (< 10 chars) | Hold duration is clamped at a minimum of 3.5 seconds — this is expected for short messages |
+| Multiple banners overlap | Multiple messages sent in rapid succession | Messages are queued and play sequentially — they won't overlap, but the last one may take a while to appear |
+
+---
+
 ## Notification Banner UI
 
 The **NewAdminAbuseNotificationUI** (`StarterGui > NewAdminAbuseNotificationUI`) is the full-screen overlay that displays global messages to players.
