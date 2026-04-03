@@ -284,31 +284,198 @@ Certain users can **schedule banner messages** that appear in-game by triggering
 
 ### How It Works
 
-1. An authorized user sends a request to the **Discord webhook URL** with a message payload.
-2. The webhook's integration is listened to by the server, which calls `MessagingService:PublishAsync("GlobalMessage", message)`.
-3. Every active server receives the message and fires the `GlobalMessageBanner` remote event to all clients.
-4. The **NewAdminAbuseNotificationUI** banner animates on-screen for every player.
+There are two webhook directions in the Admin Abuse system:
 
-### Webhook Payload Format
+| Direction | Purpose | Technology |
+| --- | --- | --- |
+| **Game → Discord** (outgoing) | Notify the Discord community when an admin runs a command | `HttpService:PostAsync` to a Discord webhook URL |
+| **External → Game** (incoming) | Push a scheduled message into all game servers from outside Roblox | Roblox **Open Cloud Messaging Service API** publishing to the `"GlobalMessage"` topic |
 
-The webhook expects a JSON payload:
+#### Outgoing flow (Game → Discord)
+
+When an admin runs a command like `SpawnEgg` or `SpawnEvent`, the server handler posts to a Discord webhook so the community sees the notification:
+
+```
+Admin runs command in-game
+  → Command server handler executes
+  → HttpService:PostAsync(webhookURL, payload)
+  → Discord channel receives "@Role — X has spawned!"
+```
+
+#### Incoming flow (External → Game)
+
+When an authorized user triggers the webhook from Discord (or any external tool), the message is delivered to every game server:
+
+```
+External HTTP request hits Open Cloud API
+  → Publishes to MessagingService topic "GlobalMessage"
+  → NewEggSpawner subscribes and fires globalMessageRemote:FireAllClients(message)
+  → GlobalMessageBanner.client.luau receives the remote
+  → NewAdminAbuseNotificationUI banner animates on-screen
+```
+
+---
+
+### Setting Up the Outgoing Webhook (Game → Discord)
+
+This is already configured in the codebase. If you need to change the webhook or set up a new one:
+
+#### 1. Create a Discord Webhook
+
+1. Open your Discord server and go to **Server Settings → Integrations → Webhooks**.
+2. Click **New Webhook**.
+3. Name it (e.g. `Event Notifier`), select the target channel, and click **Copy Webhook URL**.
+4. The URL will look like: `https://discord.com/api/webhooks/<ID>/<TOKEN>`
+
+#### 2. Use a Webhook Proxy (Required)
+
+Roblox blocks direct HTTP requests to `discord.com`. The codebase uses a **webhook proxy** to relay requests. Replace the `discord.com` domain with a proxy:
+
+```
+Original:  https://discord.com/api/webhooks/<ID>/<TOKEN>
+Proxied:   https://webhook.lewisakura.moe/api/webhooks/<ID>/<TOKEN>
+```
+
+> **Tip:** Other proxy services like [hooks.hyra.io](https://hooks.hyra.io) or self-hosted solutions also work. The proxy simply forwards the POST request to Discord.
+
+#### 3. Update the Webhook URL in Scripts
+
+The webhook URL is defined at the top of each command server handler. Update it in all four files:
+
+| File | Variable |
+| --- | --- |
+| `ServerScriptService/Cmdr/Commands/EggSpawnServer.luau` | `local webhook = "..."` |
+| `ServerScriptService/Cmdr/Commands/EventSpawnServer.luau` | `local webhook = "..."` |
+| `ServerScriptService/Cmdr/Commands/RestockItemServer.luau` | `local webhook = "..."` |
+| `ServerScriptService/OldGlobalEventManager/init.server.luau` | `local webhook = "..."` |
+
+#### 4. Configure Role Mentions
+
+Each command looks up a Discord role ID from `ReplicatedStorage/Info/RoleIdInfo` to ping the correct role. The module maps item/event names to Discord role mention strings (e.g. `<@&123456789>`). Add entries to `RoleIdInfo` for any new rarities or events you want to ping.
+
+---
+
+### Setting Up Scheduled Messages (External → Game)
+
+This is how you push banner messages into the game **without being online in Roblox**. It uses the **Roblox Open Cloud Messaging Service API**.
+
+#### 1. Create an Open Cloud API Key
+
+1. Go to [Roblox Creator Hub → Credentials](https://create.roblox.com/credentials).
+2. Click **Create API Key**.
+3. Name it (e.g. `ScheduledMessages`).
+4. Under **Access Permissions**, add the **Messaging Service API**:
+   - Select your experience (game).
+   - Add the `universe-messaging-service:publish` permission.
+5. Under **Security**, add the IP addresses or CIDR ranges of the machine(s) that will call the API (or use `0.0.0.0/0` for development — **not recommended for production**).
+6. Click **Save** and copy the API key.
+
+#### 2. Find Your Universe ID
+
+1. Go to your game's page on the Roblox Creator Dashboard.
+2. The **Universe ID** is shown on the overview page, or in the URL: `https://create.roblox.com/dashboard/creations/experiences/<UniverseID>/overview`.
+
+#### 3. Send a Scheduled Message
+
+Use any HTTP client (cURL, Postman, a Discord bot, a scheduled script, etc.) to publish to the `"GlobalMessage"` topic.
+
+**API Endpoint:**
+
+```
+POST https://apis.roblox.com/messaging-service/v1/universes/{universeId}/topics/GlobalMessage
+```
+
+**Headers:**
+
+| Header | Value |
+| --- | --- |
+| `x-api-key` | Your Open Cloud API key |
+| `Content-Type` | `application/json` |
+
+**Body:**
 
 ```json
 {
-  "content": "Your announcement message here",
+  "message": "Your announcement text here"
+}
+```
+
+**cURL Example:**
+
+```bash
+curl -X POST \
+  "https://apis.roblox.com/messaging-service/v1/universes/YOUR_UNIVERSE_ID/topics/GlobalMessage" \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Admin Abuse starts in 30 minutes! Get ready!"}'
+```
+
+**Python Example:**
+
+```python
+import requests
+
+UNIVERSE_ID = "YOUR_UNIVERSE_ID"
+API_KEY = "YOUR_API_KEY"
+
+url = f"https://apis.roblox.com/messaging-service/v1/universes/{UNIVERSE_ID}/topics/GlobalMessage"
+headers = {
+    "x-api-key": API_KEY,
+    "Content-Type": "application/json"
+}
+payload = {"message": "Double XP is now active for 1 hour!"}
+
+response = requests.post(url, json=payload, headers=headers)
+print(response.status_code)  # 200 = success
+```
+
+#### 4. Automate with a Discord Bot (Optional)
+
+To let authorized users schedule messages directly from Discord:
+
+1. Create a Discord bot (or use an existing one).
+2. Add a slash command (e.g. `/announce <message>`).
+3. When the command is triggered, the bot calls the Open Cloud API above with the message.
+4. The message appears in-game via `NewAdminAbuseNotificationUI` **and** can optionally be echoed to a Discord channel.
+
+#### 5. Schedule with Cron / Task Scheduler (Optional)
+
+For timed announcements without manual intervention:
+
+- **Linux/macOS:** Use `cron` to run the cURL command at a specific time.
+- **Windows:** Use **Task Scheduler** to run a PowerShell script at a specific time.
+- **Cloud:** Use AWS Lambda + EventBridge, GitHub Actions scheduled workflows, or any cron service.
+
+**Example (cron — 5 minutes before an event at 8:25 PM UTC):**
+
+```
+25 20 * * 6 curl -X POST "https://apis.roblox.com/messaging-service/v1/universes/YOUR_UNIVERSE_ID/topics/GlobalMessage" -H "x-api-key: YOUR_API_KEY" -H "Content-Type: application/json" -d '{"message": "Admin Abuse starts in 5 minutes!"}'
+```
+
+### Outgoing Webhook Payload Format
+
+Commands that post to Discord use this payload structure:
+
+```json
+{
+  "content": "<@&ROLE_ID> Diamond Block Has Been Spawned",
   "username": "Event Notifier"
 }
 ```
 
-The `content` field is the message string that will be displayed in-game. The `username` field sets the bot name shown in Discord.
+| Field | Description |
+| --- | --- |
+| `content` | The message body. Includes a Discord role mention (`<@&ID>`) looked up from `RoleIdInfo`. |
+| `username` | Overrides the webhook's display name in Discord. Always set to `"Event Notifier"`. |
 
 ### Use Cases
 
 - **Pre-scheduling event announcements** — e.g. *"Admin Abuse starts in 30 minutes! Get ready!"*
 - **Announcing maintenance** — e.g. *"Server restart in 10 minutes."*
 - **Promoting community events** — e.g. *"Join the Discord for a giveaway!"*
+- **Automated weekly reminders** — cron job that fires every Saturday before the event.
 
-> **Note:** Webhook-triggered messages also post to the Discord channel, so the community sees the announcement in both Discord and in-game simultaneously.
+> **Note:** Outgoing webhook messages from commands post to the Discord channel automatically. Incoming scheduled messages (via Open Cloud API) only appear in-game unless your bot explicitly echoes them to Discord as well.
 
 ---
 
