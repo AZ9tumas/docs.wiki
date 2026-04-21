@@ -8,10 +8,12 @@ Welcome to the **MPP** project wiki — the central reference for all game syste
 
 | System | Description |
 | --- | --- |
+| [Tutorial](Tutorial) | New-player onboarding — guides players through buying an egg, placing it, hatching a pigeon, and claiming their first quest. Beam-guided, typewriter text, progress-persisted. |
 | [Conveyor Belt & Egg Spawning](ConveyorBelt) | The core gameplay loop — server spawns eggs on two parallel conveyor belts, players purchase and hatch them into pigeons. Covers rarity weights, pity timers, mutations, client-side movement, egg placement, and hatching. |
 | [Egg Evolution](EggEvolution) | Multi-model egg evolution system — players place eggs into Evolution Machines for timed upgrades. Supports multiple concurrent evolutions per plot, offline persistence, Robux skip/protection, and purchasable extra machine slots. |
 | [DistributerService](DistributerService) | General-purpose Knit service that clones template parts and scatters them at random positions inside a defined region. Used for collectible spawning (e.g. starfish on the aquatic map). |
 | [AFK World](AFKWorld) | Teleports players to a separate Roblox place for passive Gem income. Config-driven NPC dialog and teleport service. |
+| [How to add new brainrots and lucky blocks to the game](HowToAddNewBrainrotsAndLuckyBlocksToTheGame) | Step-by-step content authoring guide for adding a new block + brainrot pair (example: Skibidi Block → Skibidi Brainrot), including required config files and asset paths. |
 
 ---
 
@@ -34,6 +36,14 @@ These are the reusable event frameworks. Each follows a **Config → Service →
 | [Dual Progress Event](DualProgressEvent) | Two parallel tracks: (1) currency trade menu with pick-1-of-3 rewards, and (2) a DNA Machine that accumulates progress toward a final reward egg. (e.g. Prehistoric Event) |
 | [Seasonal Update](SeasonalUpdate) | XP-based tier progression with a Season Pass UI (Free + Premium tracks). Players trade mutated pigeons for XP to unlock tiered rewards. (e.g. Winter Event) |
 | [Activity Hub Event](ActivityHubEvent) | Full-featured multi-track event with trade NPC, XP NPC, collectibles, currency shop, portal system, and quests. The most complex event type. (e.g. Aquatic Event) |
+
+---
+
+## Admin & Live Ops
+
+| System | Description |
+| --- | --- |
+| [Admin Abuse](AdminAbuse) | Live-event command system — spawn eggs, trigger global events, broadcast messages, restock the gear shop, and grant items. Powered by Cmdr with cross-server MessagingService and Discord webhook notifications. Includes scheduled message support via webhook. |
 
 ---
 
